@@ -1,0 +1,12 @@
+{
+  "name": "joy-friends-mobile-client",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:offline": "node build-offline.mjs",
+    "dev": "node server.mjs",
+    "test": "node --test",
+    "check": "node build-offline.mjs && node --check app.bundle.js && node --check app.js && node --check theme.js && node --check avatar-3d.js && node --check config.js && node --check services.js && node --check state.js && node --check server.mjs && node --test"
+  }
+}

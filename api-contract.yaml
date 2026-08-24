@@ -1,0 +1,297 @@
+openapi: 3.1.0
+info:
+  title: Joy Friends Mobile API
+  version: 1.0.0
+  description: Production service boundary for the approved Joy Friends mobile app features.
+servers:
+  - url: https://api.joyfriends.example/v1
+security:
+  - sessionCookie: []
+paths:
+  /live/sessions:
+    post:
+      summary: Create a short-lived live-view session for a user's bird camera
+      operationId: createLiveSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId]
+              properties:
+                deviceId: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Live session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, streamType]
+                properties:
+                  status: { const: connected }
+                  streamType: { enum: [hls, mp4, preview] }
+                  streamUrl: { type: string, format: uri }
+                  displayQuality: { type: string }
+        '409': { $ref: '#/components/responses/Problem' }
+  /ai-friends/chat:
+    post:
+      summary: Send a message to a Bird Friend companion
+      operationId: chatWithBirdFriend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [birdId, message, recentMessages]
+              properties:
+                birdId: { type: string, maxLength: 64 }
+                profile:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    displayName: { type: string, maxLength: 18 }
+                    userDescription: { type: string, maxLength: 100 }
+                    currentMood: { type: string, maxLength: 80 }
+                    travelStory: { type: string, maxLength: 700 }
+                message: { type: string, minLength: 1, maxLength: 800 }
+                recentMessages:
+                  type: array
+                  maxItems: 20
+                  items: { $ref: '#/components/schemas/ChatMessage' }
+      responses:
+        '200':
+          description: Bird Friend reply
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message: { type: string, minLength: 1, maxLength: 2400 }
+        '429': { $ref: '#/components/responses/Problem' }
+  /ai-friends/{birdId}/travel-story:
+    post:
+      summary: Generate the next migration or travel-story passage
+      operationId: generateTravelStory
+      parameters:
+        - name: birdId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentStory]
+              properties:
+                currentStory: { type: string, maxLength: 1600 }
+      responses:
+        '200':
+          description: Updated story
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [story]
+                properties:
+                  story: { type: string, minLength: 1, maxLength: 1600 }
+  /checkout:
+    post:
+      summary: Price, authorize payment, and atomically create an order
+      operationId: checkout
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Checkout' }
+      responses:
+        '200':
+          description: Confirmed order or payment-provider continuation
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [order]
+                    properties:
+                      order: { $ref: '#/components/schemas/Order' }
+                  - type: object
+                    required: [redirectUrl]
+                    properties:
+                      redirectUrl: { type: string, format: uri, pattern: '^https://' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /orders/{orderId}:
+    get:
+      summary: Read current order and carrier progress
+      operationId: getOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Order status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+  /birds/visits/{visitId}/confirmation:
+    put:
+      summary: Confirm whether an analyzed visitor matches a familiar Bird Friend
+      operationId: confirmFamiliarVisitor
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { enum: [same_bird, different_bird] }
+                birdId: { type: string, maxLength: 64 }
+      responses:
+        '200': { description: Confirmation saved }
+  /birds/{birdId}/profile:
+    patch:
+      summary: Update a familiar Bird Friend's user-authored profile fields
+      operationId: updateBirdFriendProfile
+      parameters:
+        - name: birdId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, note]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 18 }
+                note: { type: string, maxLength: 80 }
+      responses:
+        '200': { description: Profile saved }
+        '422': { $ref: '#/components/responses/Problem' }
+  /preferences:
+    patch:
+      summary: Update app notification and experience preferences
+      operationId: updatePreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                arrival: { type: boolean }
+                aiMessages: { type: boolean }
+                orders: { type: boolean }
+                haptics: { type: boolean }
+      responses:
+        '200': { description: Preferences saved }
+  /device/settings:
+    patch:
+      summary: Update bird-camera and highlight settings
+      operationId: updateDeviceSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                format: { enum: [720p, 1080p, 2K] }
+                nightVision: { type: boolean }
+                ambientSound: { type: boolean }
+                highlightDuration: { enum: ['10–15 sec', '15–30 sec', '30–60 sec'] }
+                dailyHighlights: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200': { description: Settings saved }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: jf_session
+  responses:
+    Problem:
+      description: Request could not be completed
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              requestId: { type: string }
+  schemas:
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required: [from, text]
+      properties:
+        from: { enum: [user, friend] }
+        text: { type: string, minLength: 1, maxLength: 800 }
+    Checkout:
+      type: object
+      additionalProperties: false
+      required: [cart, shipping, paymentMethod, currency]
+      properties:
+        cart:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, variantId, quantity]
+            properties:
+              productId: { type: string, maxLength: 64 }
+              variantId: { type: string, maxLength: 64 }
+              quantity: { type: integer, minimum: 1, maximum: 20 }
+        shipping:
+          type: object
+          additionalProperties: false
+          required: [recipient, phone, address]
+          properties:
+            recipient: { type: string, maxLength: 120 }
+            phone: { type: string, maxLength: 32 }
+            address: { type: string, maxLength: 240 }
+        paymentMethod: { enum: [apple-pay, card, paypal] }
+        currency: { const: USD }
+    Order:
+      type: object
+      additionalProperties: false
+      required: [id, amount, items, status, createdAt]
+      properties:
+        id: { type: string, maxLength: 64 }
+        amount: { type: number, minimum: 0 }
+        items: { type: integer, minimum: 1 }
+        status: { enum: [ordered, shipping, in_transit, delivered] }
+        createdAt: { type: string }

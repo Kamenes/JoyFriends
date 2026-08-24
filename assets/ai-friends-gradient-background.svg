@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="1194" viewBox="0 0 1290 1194">
+  <defs>
+    <linearGradient id="ai-friends-background" x1="28.85%" y1="0%" x2="71.15%" y2="100%">
+      <stop offset="0%" stop-color="#b7d5c6"/>
+      <stop offset="58%" stop-color="#dfe9bc"/>
+      <stop offset="100%" stop-color="#f0d8ae"/>
+    </linearGradient>
+  </defs>
+  <rect width="1290" height="1194" fill="url(#ai-friends-background)"/>
+</svg>
